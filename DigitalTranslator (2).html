@@ -4,7 +4,6 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap">
 <style>
-  /* Layout: one centered column, header bar on top, a split editor card (input left, result right), quick language chips below. Dark by design. */
   :root {
     --bg: #0e1116;
     --surface: #151a21;
@@ -39,7 +38,6 @@
   button { cursor: pointer; }
   button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* header */
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 16px; border-bottom: 1px solid var(--line); }
   .brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em; }
   .mode {
@@ -75,7 +73,6 @@
 
   h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -0.02em; margin: 28px 0 16px; text-wrap: balance; }
 
-  /* language bar */
   .langbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 12px; }
   select {
     width: 100%; min-width: 0;
@@ -92,7 +89,6 @@
   .swap:hover:not(:disabled) { color: var(--fg); border-color: #3a4558; }
   .swap:disabled { opacity: 0.4; cursor: default; }
 
-  /* editor */
   .editor { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
   .pane { display: flex; flex-direction: column; min-width: 0; }
   .pane + .pane { background: var(--surface-2); border-left: 1px solid var(--line); }
@@ -117,7 +113,6 @@
   .ghost:hover:not(:disabled) { color: var(--fg); background: rgba(255, 255, 255, 0.05); }
   .ghost:disabled { opacity: 0.4; cursor: default; }
 
-  /* chips */
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
   .chiplabel { font-size: 0.8125rem; color: var(--muted); margin-right: 4px; }
   .chip { background: transparent; border: 1px solid var(--line); color: var(--fg); border-radius: 999px; padding: 6px 14px; font-size: 0.875rem; }
@@ -149,7 +144,7 @@
       <span>DigitalTranslator</span>
     </div>
     <div class="tools">
-    <button id="modeBtn" class="mode" type="button" aria-pressed="false" title="Helles Design">
+    <button id="modeBtn" class="mode" type="button" aria-pressed="false" title="Helles Design" hidden>
       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
       <span>Hell</span>
     </button>
@@ -220,7 +215,6 @@
 
 <script>
 (function () {
-  // [code, deutscher Name, Eigenname, rechts-nach-links]
   var LANGS = [
     ["af","Afrikaans","Afrikaans"],["sq","Albanisch","Shqip"],["am","Amharisch","አማርኛ"],["ar","Arabisch","العربية",1],
     ["az","Aserbaidschanisch","Azərbaycan"],["bn","Bengalisch","বাংলা"],["bg","Bulgarisch","Български"],["my","Burmesisch","မြန်မာ"],
@@ -251,9 +245,8 @@
   var byCode = {};
   LANGS.forEach(function (l) { byCode[l[0]] = l; });
 
-  var ai = false, busy = false, ctl = null, savedSrc = "de", statusTimer = 0;
+  var busy = false, ctl = null, statusTimer = 0;
 
-  /* Sprachlisten */
   var sorted = LANGS.slice().sort(function (a, b) { return a[1].localeCompare(b[1], "de"); });
   [el.src, el.tgt].forEach(function (sel) {
     sorted.forEach(function (l) {
@@ -266,7 +259,6 @@
   el.tgt.value = "en";
   el.langCount.textContent = "DigitalTranslator (" + LANGS.length + " Sprachen)";
 
-  /* Schnellauswahl */
   var chipBox = document.querySelector(".chips");
   var chipBtns = QUICK.map(function (code) {
     var b = document.createElement("button");
@@ -281,28 +273,12 @@
   }
   syncChips();
 
-  /* Sample-Funktion (kann fehlen) */
-  var samplePromise = (async function () {
-    try {
-      if (!window.claude || !window.claude.use) return null;
-      return await window.claude.use("sample");
-    } catch (e) { return null; }
-  })();
-
-  function langName(code) {
-    var l = byCode[code];
-    return l[1] === l[2] ? l[1] : l[1] + " (" + l[2] + ")";
-  }
-  function buildPrompt(text, src, tgt) {
-    if (ai) {
-      return "Die folgende Frage ist auf Deutsch gestellt. Beantworte sie korrekt und knapp, ausschließlich in der Sprache " + langName(tgt) +
-        ". Gib nur die Antwort aus (bei Rechenaufgaben mit kurzem Rechenweg), ohne Einleitung und ohne deutsche Übersetzung.\n\nFrage:\n" + text;
-    }
-    return "Übersetze den folgenden Text aus der Sprache " + langName(src) + " in die Sprache " + langName(tgt) +
-      ". Gib ausschließlich die Übersetzung aus, ohne Erklärung und ohne Anführungszeichen. Behalte Zeilenumbrüche bei.\n\nText:\n" + text;
+  function apiCode(code) {
+    if (code === "yue") return "zh-HK";
+    if (code === "ku") return "ckb";
+    return code;
   }
 
-  /* Ausgabe */
   function setOutput(state, text) {
     el.output.dataset.state = state;
     el.output.textContent = text || "";
@@ -321,58 +297,53 @@
     el.status.textContent = msg;
     if (msg && keepMs) statusTimer = setTimeout(function () { el.status.textContent = ""; }, keepMs);
   }
-  function errorText(code) {
-    switch (code) {
-      case "not_granted": case "sampling_disabled": case "not_declared": case "capability_disabled": case "capability_removed":
-        return "Die Übersetzung ist hier nicht freigegeben. Erlaube den Zugriff und versuche es erneut.";
-      case "rate_limited": return "Gerade zu viele Anfragen. Warte einen Moment und versuche es dann noch einmal.";
-      case "session_expired": return "Bitte melde dich neu an und versuche es erneut.";
-      case "refused": return "Dieser Text konnte nicht übersetzt werden.";
-      case "empty_completion": return "Es kam keine Übersetzung zurück. Probiere einen anderen Text.";
-      case "prompt_too_large": return "Der Text ist zu lang.";
-      default: return "Verbindungsproblem. Bitte versuche es noch einmal.";
-    }
-  }
   function setBusy(on) {
     busy = on;
     el.go.textContent = on ? "Stopp" : "Übersetzen";
+  }
+
+  async function translateChunk(text, src, tgt, signal) {
+    var url = "https://api.mymemory.translated.net/get?q=" +
+      encodeURIComponent(text) + "&langpair=" + encodeURIComponent(apiCode(src) + "|" + apiCode(tgt));
+    var res = await fetch(url, { signal: signal });
+    if (!res.ok) {
+      if (res.status === 429) throw new Error("Gerade zu viele Anfragen. Bitte kurz warten.");
+      throw new Error("Verbindungsproblem (" + res.status + ").");
+    }
+    var data = await res.json();
+    if (data && data.responseStatus === 429) {
+      throw new Error("Tages- oder Ratenlimit der kostenlosen API erreicht.");
+    }
+    var out = data && data.responseData && data.responseData.translatedText;
+    if (!out) throw new Error("Keine Übersetzung erhalten.");
+    return out;
   }
 
   async function run() {
     if (busy) { if (ctl) ctl.abort(); return; }
     var text = el.input.value.trim();
     if (!text) { el.input.focus(); return; }
-    var src = ai ? "de" : el.src.value, tgt = el.tgt.value;
-    if (!ai && src === tgt) { setOutput("text", text); setStatus(""); return; }
+    var src = el.src.value, tgt = el.tgt.value;
+    if (src === tgt) { setOutput("text", text); setStatus(""); return; }
 
     ctl = new AbortController();
     setBusy(true);
     setStatus("");
     setOutput("busy", "");
-    var sample = await samplePromise;
-    if (!sample) {
-      setBusy(false);
-      setOutput("error", "Die Übersetzung ist in dieser Ansicht nicht verfügbar.");
-      return;
-    }
+
     try {
-      var res = await sample(buildPrompt(text, src, tgt), {
-        signal: ctl.signal,
-        modelTier: ai ? "default" : "quick",
-        cache: false,
-        onText: function (u) { setOutput("text", u.text); }
-      });
-      setOutput("text", res.text.trim());
-      if (res.truncated) setStatus("Das Ergebnis wurde gekürzt.", 6000);
+      var parts = text.match(/[\s\S]{1,450}/g) || [text];
+      var result = [];
+      for (var i = 0; i < parts.length; i++) {
+        var translated = await translateChunk(parts[i], src, tgt, ctl.signal);
+        result.push(translated);
+        setOutput("text", result.join(""));
+      }
     } catch (e) {
-      var code = e && e.code;
-      if (code === "cancelled") {
-        if (e.text) setOutput("text", e.text); else setOutput("empty", "");
-      } else if (e && e.text) {
-        setOutput("text", e.text);
-        setStatus(errorText(code));
+      if (e && e.name === "AbortError") {
+        setOutput("empty", "");
       } else {
-        setOutput("error", errorText(code));
+        setOutput("error", (e && e.message) || "Übersetzung fehlgeschlagen.");
       }
     } finally {
       setBusy(false);
@@ -380,17 +351,6 @@
     }
   }
 
-  /* Modus */
-  function setMode(on) {
-    if (busy && ctl) ctl.abort();
-    ai = on;
-    el.mode.setAttribute("aria-pressed", String(on));
-    el.app.classList.toggle("ai", on);
-    document.body.classList.toggle("ai", on);
-    setStatus("");
-  }
-
-  /* Menü */
   var menuBtn = $("menuBtn"), menu = $("menu"), overlay = $("infoOverlay");
   var infoTitle = $("infoTitle"), infoText = $("infoText"), infoClose = $("infoClose");
   var editor = document.querySelector(".editor");
@@ -398,7 +358,7 @@
   var INFO = {
     keys: ["Tastenkürzel", "Strg + Enter (am Mac Cmd + Enter) übersetzt den Text. Mit Esc schließt du das Menü."],
     help: ["Hilfe", "Gib links deinen Text ein, wähle die Sprachen und klicke auf Übersetzen. Mit dem Pfeil in der Mitte tauschst du Ausgangs- und Zielsprache. Das Ergebnis erscheint rechts und lässt sich kopieren. Ein Text darf bis zu 5000 Zeichen lang sein."],
-    about: ["Über DigitalTranslator", "DigitalTranslator übersetzt Text zwischen " + LANGS.length + " Sprachen. Für wichtige Texte bitte das Ergebnis prüfen."]
+    about: ["Über DigitalTranslator", "DigitalTranslator übersetzt Text zwischen " + LANGS.length + " Sprachen über eine kostenlose API. Für wichtige Texte bitte das Ergebnis prüfen."]
   };
   function openMenu(on) {
     menu.hidden = !on;
@@ -439,8 +399,6 @@
   overlay.addEventListener("click", function (e) { if (e.target === overlay) closeInfo(); });
   applySize();
 
-  /* Ereignisse */
-  el.mode.addEventListener("click", function () { setMode(!ai); });
   el.go.addEventListener("click", run);
   el.input.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
