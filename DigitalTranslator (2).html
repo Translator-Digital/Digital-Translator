@@ -1,0 +1,491 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>DigitalTranslator</title>
+<meta name="claude:search" content="Dunkler Online-Übersetzer für über 60 Sprachen. Text eingeben, Ausgangs- und Zielsprache wählen und übersetzen lassen. Zwei Spalten mit Eingabe links und Ergebnis rechts, ähnlich klassischen Übersetzungsdiensten im dunklen Design.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: one centered column, header bar on top, a split editor card (input left, result right), quick language chips below. Dark by design. */
+  :root {
+    --bg: #0e1116;
+    --surface: #151a21;
+    --surface-2: #1a212b;
+    --line: #28313e;
+    --fg: #e7ebf2;
+    --muted: #8e99ab;
+    --accent: #6aa9ff;
+    --accent-ink: #071224;
+    --ai: #a99bff;
+    --ai-soft: #221f3b;
+    --danger: #ff9a9a;
+    --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+  }
+  html { background: var(--bg); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.5 var(--font-body);
+    padding-block: 0 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  button, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* header */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 16px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em; }
+  .mode {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 14px; border-radius: 999px;
+    background: transparent; border: 1px solid var(--line); color: var(--muted);
+    font-size: 0.875rem; font-weight: 500;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .mode:hover { color: var(--fg); border-color: #3a4558; }
+  .mode[aria-pressed="true"] { border-color: #3a4558; color: var(--fg); }
+  .mode svg { flex: none; }
+  .mode circle { fill: none; }
+  .mode[aria-pressed="true"] circle { fill: currentColor; }
+  .tools { display: flex; align-items: center; gap: 8px; }
+  .brand span { white-space: nowrap; }
+  .menuwrap { position: relative; }
+  .menubtn { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .menubtn:hover, .menubtn[aria-expanded="true"] { color: var(--fg); border-color: #3a4558; }
+  .menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; min-width: 248px; padding: 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+  .menu .item { display: block; width: 100%; padding: 10px 12px; border: 0; background: transparent; border-radius: 8px; text-align: left; color: var(--fg); font-size: 0.9375rem; }
+  .menu .item:hover { background: rgba(255, 255, 255, 0.06); }
+  .menu .sep { height: 1px; background: var(--line); margin: 6px 4px; }
+  .fsrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; font-size: 0.9375rem; }
+  .fsrow .steps { display: flex; gap: 6px; }
+  .fsrow button { width: 38px; height: 32px; border: 1px solid var(--line); background: transparent; border-radius: 8px; color: var(--fg); font-weight: 600; }
+  .fsrow button:disabled { opacity: 0.4; cursor: default; }
+  .overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(5, 8, 12, 0.72); }
+  .dialog { width: min(440px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .dialog h2 { margin: 0 0 8px; font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; }
+  .dialog p { margin: 0 0 18px; color: var(--muted); }
+  .dialog .primary { min-width: 0; }
+
+  h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -0.02em; margin: 28px 0 16px; text-wrap: balance; }
+
+  /* language bar */
+  .langbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 12px; }
+  select {
+    width: 100%; min-width: 0;
+    appearance: none; -webkit-appearance: none;
+    background-color: var(--surface);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238e99ab' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 11px 38px 11px 14px; font-weight: 500;
+  }
+  select option { background: var(--surface); color: var(--fg); }
+  select:disabled { opacity: 0.75; cursor: default; }
+  .swap { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+  .swap:hover:not(:disabled) { color: var(--fg); border-color: #3a4558; }
+  .swap:disabled { opacity: 0.4; cursor: default; }
+
+  /* editor */
+  .editor { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
+  .pane { display: flex; flex-direction: column; min-width: 0; }
+  .pane + .pane { background: var(--surface-2); border-left: 1px solid var(--line); }
+  textarea {
+    flex: 1; width: 100%; min-height: 240px; resize: none;
+    background: transparent; border: 0; outline: 0;
+    padding: 20px 20px 8px; font-size: calc(1.25rem * var(--fs, 1)); line-height: 1.5;
+  }
+  textarea:focus-visible { outline: 0; }
+  textarea::placeholder { color: var(--muted); opacity: 0.8; }
+  .output { flex: 1; min-height: 240px; padding: 20px 20px 8px; font-size: calc(1.25rem * var(--fs, 1)); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
+  .output[data-state="empty"]::before { content: "Übersetzung"; color: var(--muted); opacity: 0.8; }
+  .output[data-state="busy"]::before { content: "Übersetze …"; color: var(--muted); animation: pulse 1.2s ease-in-out infinite; }
+  .output[data-state="error"] { color: var(--danger); font-size: 1rem; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .pfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 14px 20px; min-height: 62px; }
+  .acts { display: flex; align-items: center; gap: 8px; }
+  #count, #status { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 10px 22px; font-weight: 600; min-width: 112px; }
+  .primary:hover { filter: brightness(1.08); }
+  .ghost { background: transparent; border: 0; color: var(--muted); padding: 8px 10px; border-radius: 8px; font-size: 0.875rem; }
+  .ghost:hover:not(:disabled) { color: var(--fg); background: rgba(255, 255, 255, 0.05); }
+  .ghost:disabled { opacity: 0.4; cursor: default; }
+
+  /* chips */
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+  .chiplabel { font-size: 0.8125rem; color: var(--muted); margin-right: 4px; }
+  .chip { background: transparent; border: 1px solid var(--line); color: var(--fg); border-radius: 999px; padding: 6px 14px; font-size: 0.875rem; }
+  .chip:hover { border-color: #3a4558; }
+  .chip[aria-pressed="true"] { background: var(--surface-2); border-color: var(--accent); color: var(--accent); }
+
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--muted); }
+
+  @media (max-width: 760px) {
+    .editor { grid-template-columns: 1fr; }
+    .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
+    textarea, .output { min-height: 160px; }
+  }
+  @media (max-width: 420px) {
+    .brand { font-size: 1.05rem; gap: 8px; }
+    .mode { padding: 7px 11px; }
+    .tools { gap: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .output[data-state="busy"]::before { animation: none; }
+    .mode { transition: none; }
+  }
+</style>
+
+<div class="wrap" id="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="3" width="17" height="14" rx="5" fill="#6aa9ff"/><rect x="10" y="11" width="17" height="14" rx="5" fill="#1a212b" stroke="#6aa9ff" stroke-width="1.5"/></svg>
+      <span>DigitalTranslator</span>
+    </div>
+    <div class="tools">
+    <button id="modeBtn" class="mode" type="button" aria-pressed="false" title="Helles Design">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
+      <span>Hell</span>
+    </button>
+    <div class="menuwrap">
+      <button id="menuBtn" class="menubtn" type="button" aria-label="Menü" aria-haspopup="true" aria-expanded="false" title="Menü">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7 5v14M12 5v14M17 5v14"/></svg>
+      </button>
+      <div id="menu" class="menu" hidden>
+        <div class="fsrow"><span>Schriftgröße</span><span class="steps"><button id="fsMinus" type="button" aria-label="Schrift verkleinern">A−</button><button id="fsPlus" type="button" aria-label="Schrift vergrößern">A+</button></span></div>
+        <div class="sep"></div>
+        <button class="item" type="button" data-info="keys">Tastenkürzel</button>
+        <button class="item" type="button" data-info="help">Hilfe</button>
+        <button class="item" type="button" data-info="about">Über DigitalTranslator</button>
+      </div>
+    </div>
+    </div>
+  </header>
+
+  <main>
+    <h1>Text übersetzen</h1>
+
+    <div class="langbar">
+      <label class="sr" for="src">Ausgangssprache</label>
+      <select id="src"></select>
+      <button id="swap" class="swap" type="button" aria-label="Sprachen tauschen">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
+      </button>
+      <label class="sr" for="tgt">Zielsprache</label>
+      <select id="tgt"></select>
+    </div>
+
+    <div class="editor">
+      <section class="pane">
+        <label class="sr" for="input">Text eingeben</label>
+        <textarea id="input" maxlength="5000" placeholder="Text eingeben" autocomplete="off"></textarea>
+        <div class="pfoot">
+          <span id="count">0 / 5000</span>
+          <div class="acts">
+            <button id="clear" class="ghost" type="button" disabled>Löschen</button>
+            <button id="go" class="primary" type="button">Übersetzen</button>
+          </div>
+        </div>
+      </section>
+      <section class="pane">
+        <div id="output" class="output" data-state="empty" aria-live="polite"></div>
+        <div class="pfoot">
+          <span id="status"></span>
+          <button id="copy" class="ghost" type="button" disabled>Kopieren</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="chips" role="group" aria-label="Häufige Zielsprachen">
+      <span class="chiplabel">Übersetzen nach</span>
+    </div>
+  </main>
+
+  <footer><span id="langCount">DigitalTranslator</span> übersetzt Text zwischen vielen Sprachen. Für wichtige Texte bitte das Ergebnis prüfen.</footer>
+
+  <div id="infoOverlay" class="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+      <h2 id="infoTitle"></h2>
+      <p id="infoText"></p>
+      <button id="infoClose" class="primary" type="button">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // [code, deutscher Name, Eigenname, rechts-nach-links]
+  var LANGS = [
+    ["af","Afrikaans","Afrikaans"],["sq","Albanisch","Shqip"],["am","Amharisch","አማርኛ"],["ar","Arabisch","العربية",1],
+    ["az","Aserbaidschanisch","Azərbaycan"],["bn","Bengalisch","বাংলা"],["bg","Bulgarisch","Български"],["my","Burmesisch","မြန်မာ"],
+    ["zh","Chinesisch (vereinfacht)","中文（简体）"],["da","Dänisch","Dansk"],["de","Deutsch","Deutsch"],["en","Englisch","English"],
+    ["fi","Finnisch","Suomi"],["fr","Französisch","Français"],["el","Griechisch","Ελληνικά"],["gu","Gujarati","ગુજરાતી"],
+    ["ha","Haussa","Hausa"],["he","Hebräisch","עברית",1],["hi","Hindi","हिन्दी"],["id","Indonesisch","Bahasa Indonesia"],
+    ["ig","Igbo","Igbo"],["it","Italienisch","Italiano"],["ja","Japanisch","日本語"],["jv","Javanisch","Basa Jawa"],
+    ["yue","Kantonesisch","粵語"],["kn","Kannada","ಕನ್ನಡ"],["kk","Kasachisch","Қазақша"],["km","Khmer","ខ្មែរ"],
+    ["ko","Koreanisch","한국어"],["hr","Kroatisch","Hrvatski"],["ku","Kurdisch (Sorani)","کوردی",1],["ms","Malaiisch","Bahasa Melayu"],
+    ["ml","Malayalam","മലയാളം"],["mr","Marathi","मराठी"],["ne","Nepalesisch","नेपाली"],["nl","Niederländisch","Nederlands"],
+    ["no","Norwegisch","Norsk"],["pa","Panjabi","ਪੰਜਾਬੀ"],["ps","Paschtu","پښتو",1],["fa","Persisch","فارسی",1],
+    ["pl","Polnisch","Polski"],["pt","Portugiesisch","Português"],["ro","Rumänisch","Română"],["ru","Russisch","Русский"],
+    ["sv","Schwedisch","Svenska"],["sr","Serbisch","Српски"],["si","Singhalesisch","සිංහල"],["sk","Slowakisch","Slovenčina"],
+    ["so","Somali","Soomaali"],["es","Spanisch","Español"],["sw","Suaheli","Kiswahili"],["tl","Tagalog (Filipino)","Tagalog"],
+    ["ta","Tamil","தமிழ்"],["te","Telugu","తెలుగు"],["th","Thailändisch","ไทย"],["cs","Tschechisch","Čeština"],
+    ["tr","Türkisch","Türkçe"],["uk","Ukrainisch","Українська"],["hu","Ungarisch","Magyar"],["ur","Urdu","اردو",1],
+    ["uz","Usbekisch","Oʻzbek"],["vi","Vietnamesisch","Tiếng Việt"],["yo","Yoruba","Yorùbá"]
+  ];
+  var QUICK = ["en", "es", "fr", "ar", "tr", "ru", "zh", "ja"];
+  var MAX = 5000;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    src: $("src"), tgt: $("tgt"), swap: $("swap"), input: $("input"), output: $("output"),
+    go: $("go"), clear: $("clear"), copy: $("copy"), count: $("count"), status: $("status"),
+    mode: $("modeBtn"), app: $("app"), langCount: $("langCount")
+  };
+  var byCode = {};
+  LANGS.forEach(function (l) { byCode[l[0]] = l; });
+
+  var ai = false, busy = false, ctl = null, savedSrc = "de", statusTimer = 0;
+
+  /* Sprachlisten */
+  var sorted = LANGS.slice().sort(function (a, b) { return a[1].localeCompare(b[1], "de"); });
+  [el.src, el.tgt].forEach(function (sel) {
+    sorted.forEach(function (l) {
+      var o = document.createElement("option");
+      o.value = l[0]; o.textContent = l[1];
+      sel.appendChild(o);
+    });
+  });
+  el.src.value = "de";
+  el.tgt.value = "en";
+  el.langCount.textContent = "DigitalTranslator (" + LANGS.length + " Sprachen)";
+
+  /* Schnellauswahl */
+  var chipBox = document.querySelector(".chips");
+  var chipBtns = QUICK.map(function (code) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = byCode[code][1].replace(" (vereinfacht)", "");
+    b.dataset.code = code;
+    b.addEventListener("click", function () { el.tgt.value = code; syncChips(); resetOutput(); });
+    chipBox.appendChild(b);
+    return b;
+  });
+  function syncChips() {
+    chipBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.code === el.tgt.value)); });
+  }
+  syncChips();
+
+  /* Sample-Funktion (kann fehlen) */
+  var samplePromise = (async function () {
+    try {
+      if (!window.claude || !window.claude.use) return null;
+      return await window.claude.use("sample");
+    } catch (e) { return null; }
+  })();
+
+  function langName(code) {
+    var l = byCode[code];
+    return l[1] === l[2] ? l[1] : l[1] + " (" + l[2] + ")";
+  }
+  function buildPrompt(text, src, tgt) {
+    if (ai) {
+      return "Die folgende Frage ist auf Deutsch gestellt. Beantworte sie korrekt und knapp, ausschließlich in der Sprache " + langName(tgt) +
+        ". Gib nur die Antwort aus (bei Rechenaufgaben mit kurzem Rechenweg), ohne Einleitung und ohne deutsche Übersetzung.\n\nFrage:\n" + text;
+    }
+    return "Übersetze den folgenden Text aus der Sprache " + langName(src) + " in die Sprache " + langName(tgt) +
+      ". Gib ausschließlich die Übersetzung aus, ohne Erklärung und ohne Anführungszeichen. Behalte Zeilenumbrüche bei.\n\nText:\n" + text;
+  }
+
+  /* Ausgabe */
+  function setOutput(state, text) {
+    el.output.dataset.state = state;
+    el.output.textContent = text || "";
+    var code = el.tgt.value;
+    el.output.dir = byCode[code][3] ? "rtl" : "ltr";
+    el.output.lang = code === "yue" ? "yue" : code;
+    el.copy.disabled = state !== "text";
+  }
+  function resetOutput() {
+    if (busy) return;
+    setOutput("empty", "");
+    setStatus("");
+  }
+  function setStatus(msg, keepMs) {
+    clearTimeout(statusTimer);
+    el.status.textContent = msg;
+    if (msg && keepMs) statusTimer = setTimeout(function () { el.status.textContent = ""; }, keepMs);
+  }
+  function errorText(code) {
+    switch (code) {
+      case "not_granted": case "sampling_disabled": case "not_declared": case "capability_disabled": case "capability_removed":
+        return "Die Übersetzung ist hier nicht freigegeben. Erlaube den Zugriff und versuche es erneut.";
+      case "rate_limited": return "Gerade zu viele Anfragen. Warte einen Moment und versuche es dann noch einmal.";
+      case "session_expired": return "Bitte melde dich neu an und versuche es erneut.";
+      case "refused": return "Dieser Text konnte nicht übersetzt werden.";
+      case "empty_completion": return "Es kam keine Übersetzung zurück. Probiere einen anderen Text.";
+      case "prompt_too_large": return "Der Text ist zu lang.";
+      default: return "Verbindungsproblem. Bitte versuche es noch einmal.";
+    }
+  }
+  function setBusy(on) {
+    busy = on;
+    el.go.textContent = on ? "Stopp" : "Übersetzen";
+  }
+
+  async function run() {
+    if (busy) { if (ctl) ctl.abort(); return; }
+    var text = el.input.value.trim();
+    if (!text) { el.input.focus(); return; }
+    var src = ai ? "de" : el.src.value, tgt = el.tgt.value;
+    if (!ai && src === tgt) { setOutput("text", text); setStatus(""); return; }
+
+    ctl = new AbortController();
+    setBusy(true);
+    setStatus("");
+    setOutput("busy", "");
+    var sample = await samplePromise;
+    if (!sample) {
+      setBusy(false);
+      setOutput("error", "Die Übersetzung ist in dieser Ansicht nicht verfügbar.");
+      return;
+    }
+    try {
+      var res = await sample(buildPrompt(text, src, tgt), {
+        signal: ctl.signal,
+        modelTier: ai ? "default" : "quick",
+        cache: false,
+        onText: function (u) { setOutput("text", u.text); }
+      });
+      setOutput("text", res.text.trim());
+      if (res.truncated) setStatus("Das Ergebnis wurde gekürzt.", 6000);
+    } catch (e) {
+      var code = e && e.code;
+      if (code === "cancelled") {
+        if (e.text) setOutput("text", e.text); else setOutput("empty", "");
+      } else if (e && e.text) {
+        setOutput("text", e.text);
+        setStatus(errorText(code));
+      } else {
+        setOutput("error", errorText(code));
+      }
+    } finally {
+      setBusy(false);
+      ctl = null;
+    }
+  }
+
+  /* Modus */
+  function setMode(on) {
+    if (busy && ctl) ctl.abort();
+    ai = on;
+    el.mode.setAttribute("aria-pressed", String(on));
+    el.app.classList.toggle("ai", on);
+    document.body.classList.toggle("ai", on);
+    setStatus("");
+  }
+
+  /* Menü */
+  var menuBtn = $("menuBtn"), menu = $("menu"), overlay = $("infoOverlay");
+  var infoTitle = $("infoTitle"), infoText = $("infoText"), infoClose = $("infoClose");
+  var editor = document.querySelector(".editor");
+  var sizes = [0.85, 1, 1.2, 1.45], sizeIdx = 1;
+  var INFO = {
+    keys: ["Tastenkürzel", "Strg + Enter (am Mac Cmd + Enter) übersetzt den Text. Mit Esc schließt du das Menü."],
+    help: ["Hilfe", "Gib links deinen Text ein, wähle die Sprachen und klicke auf Übersetzen. Mit dem Pfeil in der Mitte tauschst du Ausgangs- und Zielsprache. Das Ergebnis erscheint rechts und lässt sich kopieren. Ein Text darf bis zu 5000 Zeichen lang sein."],
+    about: ["Über DigitalTranslator", "DigitalTranslator übersetzt Text zwischen " + LANGS.length + " Sprachen. Für wichtige Texte bitte das Ergebnis prüfen."]
+  };
+  function openMenu(on) {
+    menu.hidden = !on;
+    menuBtn.setAttribute("aria-expanded", String(on));
+  }
+  function applySize() {
+    editor.style.setProperty("--fs", String(sizes[sizeIdx]));
+    $("fsMinus").disabled = sizeIdx === 0;
+    $("fsPlus").disabled = sizeIdx === sizes.length - 1;
+  }
+  function openInfo(key) {
+    var i = INFO[key];
+    if (!i) return;
+    infoTitle.textContent = i[0];
+    infoText.textContent = i[1];
+    overlay.hidden = false;
+    infoClose.focus();
+  }
+  function closeInfo() {
+    overlay.hidden = true;
+    menuBtn.focus();
+  }
+  menuBtn.addEventListener("click", function (e) { e.stopPropagation(); openMenu(menu.hidden); });
+  menu.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var t = e.target.closest("[data-info]");
+    if (t) { openMenu(false); openInfo(t.dataset.info); }
+  });
+  $("fsMinus").addEventListener("click", function () { if (sizeIdx > 0) { sizeIdx--; applySize(); } });
+  $("fsPlus").addEventListener("click", function () { if (sizeIdx < sizes.length - 1) { sizeIdx++; applySize(); } });
+  document.addEventListener("click", function () { if (!menu.hidden) openMenu(false); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (!overlay.hidden) closeInfo();
+    else if (!menu.hidden) { openMenu(false); menuBtn.focus(); }
+  });
+  infoClose.addEventListener("click", closeInfo);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeInfo(); });
+  applySize();
+
+  /* Ereignisse */
+  el.mode.addEventListener("click", function () { setMode(!ai); });
+  el.go.addEventListener("click", run);
+  el.input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
+  });
+  el.input.addEventListener("input", function () {
+    el.count.textContent = el.input.value.length + " / " + MAX;
+    el.clear.disabled = !el.input.value.length;
+  });
+  el.clear.addEventListener("click", function () {
+    el.input.value = "";
+    el.count.textContent = "0 / " + MAX;
+    el.clear.disabled = true;
+    resetOutput();
+    el.input.focus();
+  });
+  el.tgt.addEventListener("change", function () { syncChips(); resetOutput(); });
+  el.src.addEventListener("change", resetOutput);
+  el.swap.addEventListener("click", function () {
+    var s = el.src.value;
+    el.src.value = el.tgt.value;
+    el.tgt.value = s;
+    syncChips();
+    if (el.output.dataset.state === "text") {
+      el.input.value = el.output.textContent.slice(0, MAX);
+      el.count.textContent = el.input.value.length + " / " + MAX;
+      el.clear.disabled = !el.input.value.length;
+    }
+    resetOutput();
+  });
+  el.copy.addEventListener("click", function () {
+    var text = el.output.textContent;
+    function fallback() {
+      try {
+        var r = document.createRange();
+        r.selectNodeContents(el.output);
+        var s = window.getSelection();
+        s.removeAllRanges(); s.addRange(r);
+      } catch (e) {}
+      setStatus("Text markiert, bitte kopieren", 3000);
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () { setStatus("Kopiert", 2000); }, fallback);
+    } catch (e) { fallback(); }
+  });
+})();
+</script>
+
+</body></html>
